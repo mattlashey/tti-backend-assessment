@@ -1,97 +1,197 @@
-# TTI Backend Engineer Assessment
+# TTI Backend Assessment
 
-## Patient Reported Outcomes (PRO) API
+A Laravel 11 + PHP 8.4 + MySQL 8 API for managing patient-reported outcomes (PROs).
 
-### Overview
+## Tech Stack
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
+* PHP 8.4
+* Laravel 11
+* MySQL 8
+* Docker / Docker Compose
 
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
+## Prerequisites
 
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
+Make sure you have installed:
 
-### Background
+* Docker Desktop
+* Git
 
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+## Setup
 
-### Requirements
+### 1. Clone the repository
 
-#### Data Model
+```bash
+git clone <repo-url>
+cd tti-backend-assessment
+```
 
-Design and implement a schema to support the following:
+### 2. Start the containers
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+```bash
+docker compose up -d --build
+```
 
-#### API Endpoints
+### 3. Install dependencies
 
-Implement the following endpoints:
+```bash
+docker compose exec app composer install
+```
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+### 4. Generate the Laravel application key
 
-#### Summary Endpoint
+```bash
+docker compose exec app php artisan key:generate
+```
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+### 5. Run migrations and seed sample data
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+```bash
+docker compose exec app php artisan migrate:fresh --seed
+```
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+## Run the API
 
-#### Validation Rules
+* Health check: `http://localhost:8080/api/health`
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
+## Important API Testing Note
 
-### What We're Evaluating
+When testing with Postman or `curl`, always send these headers:
 
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
+* `Accept: application/json`
+* `Content-Type: application/json`
 
-### Bonus (Not Required)
+This ensures validation errors are returned as JSON instead of HTML redirects.
 
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
+## Database Access
 
-### Submission Instructions
+Use the following connection details if you want to inspect the database locally:
 
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
+* Host: `127.0.0.1`
+* Port: `3307`
+* Database: `pro_api`
+* Username: `pro`
+* Password: `pro`
 
-### Notes
+You can also connect from inside Docker:
 
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+```bash
+docker compose exec db mysql -u pro -p pro_api
+```
+
+Password:
+
+```text
+pro
+```
+
+## Available Endpoints
+
+### Create a patient
+
+`POST /api/patients`
+
+### Create an instrument with questions
+
+`POST /api/instruments`
+
+### Submit a completed instrument for a patient
+
+`POST /api/patients/{patient}/submissions`
+
+### List submissions for a patient
+
+`GET /api/patients/{patient}/submissions`
+
+### Get a single submission with all answers
+
+`GET /api/patients/{patient}/submissions/{submission}`
+
+### Get aggregate summary for a patient and instrument
+
+`GET /api/patients/{patient}/summary?instrument_id={id}`
+
+## Validation Rules
+
+The API enforces the following rules:
+
+* `medical_record_number` must be unique across patients
+* submissions must reference a valid patient and instrument
+* all questions in the selected instrument must be answered
+* answers must match the question response type:
+
+  * `scale_1_5`: integer between 1 and 5
+  * `yes_no`: boolean
+  * `free_text`: string (may be empty)
+
+## Response Behavior
+
+### Success
+
+* `200 OK` for successful GET requests
+* `201 Created` for successful POST requests
+
+### Errors
+
+* `422 Unprocessable Entity` for validation failures
+* `404 Not Found` for missing resources
+
+Validation errors are returned as JSON with:
+
+* `message`
+* `errors`
+
+## Project Structure
+
+```text
+app/
+  Http/
+    Controllers/
+    Requests/
+    Resources/
+  Models/
+  Repositories/
+  Services/
+
+database/
+  migrations/
+  seeders/
+
+routes/
+  api.php
+```
+
+## Useful Commands
+
+### Show all registered routes
+
+```bash
+docker compose exec app php artisan route:list
+```
+
+### Reset the database and reseed
+
+```bash
+docker compose exec app php artisan migrate:fresh --seed
+```
+
+### Clear Laravel caches
+
+```bash
+docker compose exec app php artisan optimize:clear
+```
+
+### View application logs
+
+```bash
+docker compose exec app tail -n 200 storage/logs/laravel.log
+```
+
+## Notes
+
+* The project uses a normalized relational schema with separate tables for patients, instruments, questions, submissions, and answers.
+* Answers are stored in typed columns:
+
+  * `value_number`
+  * `value_boolean`
+  * `value_text`
+* Submission creation is wrapped in a database transaction to keep writes atomic.
