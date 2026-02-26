@@ -1,0 +1,33 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('questions', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('instrument_id')->constrained()->cascadeOnDelete();
+            $table->unsignedInteger('position'); // order in the instrument
+            $table->text('prompt');
+            $table->enum('response_type', ['scale_1_5', 'yes_no', 'free_text']);
+            $table->timestamps();
+
+            $table->unique(['instrument_id', 'position']);
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('questions');
+    }
+};
