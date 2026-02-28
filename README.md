@@ -1,97 +1,59 @@
-# TTI Backend Engineer Assessment
+<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-## Patient Reported Outcomes (PRO) API
+<p align="center">
+<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+</p>
 
-### Overview
+## About Laravel
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
+Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
+- [Simple, fast routing engine](https://laravel.com/docs/routing).
+- [Powerful dependency injection container](https://laravel.com/docs/container).
+- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
+- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
+- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
+- [Robust background job processing](https://laravel.com/docs/queues).
+- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
 
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
+Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
-### Background
+## Learning Laravel
 
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
 
-### Requirements
+If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
 
-#### Data Model
+## Laravel Sponsors
 
-Design and implement a schema to support the following:
+We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+### Premium Partners
 
-#### API Endpoints
+- **[Vehikl](https://vehikl.com)**
+- **[Tighten Co.](https://tighten.co)**
+- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
+- **[64 Robots](https://64robots.com)**
+- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
+- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
+- **[Redberry](https://redberry.international/laravel-development)**
+- **[Active Logic](https://activelogic.com)**
 
-Implement the following endpoints:
+## Contributing
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
 
-#### Summary Endpoint
+## Code of Conduct
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+## Security Vulnerabilities
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
 
-#### Validation Rules
+## License
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
-
-### What We're Evaluating
-
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
-
-### Bonus (Not Required)
-
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
-
-### Submission Instructions
-
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
-
-### Notes
-
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
