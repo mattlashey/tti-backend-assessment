@@ -48,7 +48,7 @@ paths:
         "422":
           description: Validation Error
 
-  /patients/{patient_id}/submissions:
+  /patients/{patient}/submissions:
     get:
       summary: List all Submissions for a Patient
       operationId: listSubmissions
@@ -86,7 +86,7 @@ paths:
         "422":
           description: Validation Error (e.g., invalid scale value, text over 5000 chars)
 
-  /patients/{patient_id}/submissions/{submission_id}:
+  /patients/{patient}/submissions/{submission}:
     get:
       summary: View a single Submission
       operationId: getSubmission
@@ -101,7 +101,7 @@ paths:
         "404":
           description: Patient or Submission not found
 
-  /patients/{patient_id}/summary:
+  /patients/{patient}/summary:
     get:
       summary: Get aggregated Summary for a Patient's Instrument
       operationId: getPatientSummary
@@ -127,14 +127,14 @@ components:
   parameters:
     patientId:
       in: path
-      name: patient_id
+      name: patient
       required: true
       schema:
         type: integer
       description: The ID of the patient
     submissionId:
       in: path
-      name: submission_id
+      name: submission
       required: true
       schema:
         type: integer

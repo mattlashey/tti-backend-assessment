@@ -41,10 +41,12 @@ class PatientSummaryController extends Controller
         // 3. The SQL Aggregate Magic
         $rows = DB::table('instrument_questions as q')
             ->leftJoin('submission_answers as a', 'a.question_id', '=', 'q.id')
-            ->leftJoin('submissions as s', 's.id', '=', 'a.submission_id')
+            ->leftJoin('submissions as s', function ($join) use ($patient, $instrumentId) {
+                $join->on('s.id', '=', 'a.submission_id')
+                    ->where('s.patient_id', '=', $patient->id)
+                    ->where('s.instrument_id', '=', $instrumentId);
+            })
             ->where('q.instrument_id', $instrumentId)
-            ->where('s.patient_id', $patient->id)
-            ->where('s.instrument_id', $instrumentId)
             ->groupBy('q.id', 'q.prompt', 'q.response_type', 'q.order')
             ->orderBy('q.order')
             ->selectRaw('
@@ -52,7 +54,13 @@ class PatientSummaryController extends Controller
                 q.prompt,
                 q.response_type,
                 AVG(a.value_int) as avg_scale,
-                AVG(CASE WHEN a.value_bool = 1 THEN 1 ELSE 0 END) as yes_ratio,
+                AVG(
+                    CASE 
+                        WHEN a.value_bool = 1 THEN 1 
+                        WHEN a.value_bool = 0 THEN 0 
+                        ELSE NULL 
+                    END
+                ) as yes_ratio,
                 SUM(CASE WHEN a.value_text IS NOT NULL AND a.value_text != "" THEN 1 ELSE 0 END) as non_empty_text_count
             ')
             ->get();

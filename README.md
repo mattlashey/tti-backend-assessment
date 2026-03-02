@@ -1,6 +1,6 @@
 # TTI Backend Assessment - Patient Questionnaire API
 
-A robust, RESTful API built with Laravel 11 to manage patients, dynamically structured questionnaires (instruments), and track patient submissions over time.
+A robust, RESTful API built with Laravel 12 to manage patients, dynamically structured questionnaires (instruments), and track patient submissions over time.
 
 This project was built with a strong focus on data integrity, performance optimization (avoiding N+1 queries, leveraging SQL aggregates), and seamless developer experience.
 

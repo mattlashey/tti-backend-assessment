@@ -14,7 +14,7 @@ class SubmissionController extends Controller
     public function index(Patient $patient)
     {
         $subs = Submission::where('patient_id', $patient->id)
-            ->with(['instrument'])
+            ->with(['instrument', 'answers.question'])
             ->orderByDesc('submitted_at')
             ->paginate(10);
 
@@ -42,9 +42,15 @@ class SubmissionController extends Controller
                 $payload = ['question_id' => $q->id];
 
                 // Dynamically route the value to the correct column
-                if ($q->response_type === 'scale_1_5') $payload['value_int'] = $value;
-                if ($q->response_type === 'yes_no') $payload['value_bool'] = $value;
-                if ($q->response_type === 'free_text') $payload['value_text'] = $value;
+                if ($q->response_type === 'scale_1_5') {
+                    $payload['value_int'] = $value;
+                }
+                if ($q->response_type === 'yes_no') {
+                    $payload['value_bool'] = $value;
+                }
+                if ($q->response_type === 'free_text') {
+                    $payload['value_text'] = $value;
+                }
 
                 $submission->answers()->create($payload);
             }
