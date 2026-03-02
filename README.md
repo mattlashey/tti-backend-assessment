@@ -1,97 +1,95 @@
-# TTI Backend Engineer Assessment
+# TTI Backend Assessment - Patient Questionnaire API
 
-## Patient Reported Outcomes (PRO) API
+A robust, RESTful API built with Laravel 12 to manage patients, dynamically structured questionnaires (instruments), and track patient submissions over time.
 
-### Overview
+This project was built with a strong focus on data integrity, performance optimization (avoiding N+1 queries, leveraging SQL aggregates), and seamless developer experience.
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
+## 🚀 Quick Start (Docker Environment)
 
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
+This project uses Laravel / Docker Compose for a reproducible local development environment containing Nginx, PHP-FPM, and MySQL.
 
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
+**1. Clone the repository and navigate into the directory:**
 
-### Background
+```bash
+git clone https://github.com/sumedhTirodkar1508/tti-backend-assessment.git
+cd tti-backend-assessment
+git checkout feature/pro-api
+```
 
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+**2. Set up your environment variables:**
 
-### Requirements
+```bash
+cp .env.example .env
+```
 
-#### Data Model
+**3. Boot up the Docker containers:**
 
-Design and implement a schema to support the following:
+```bash
+docker compose up -d --build
+```
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+**4. Install dependencies and generate the app key:**
 
-#### API Endpoints
+```bash
+docker compose exec app composer install
+docker compose exec app php artisan key:generate
+```
 
-Implement the following endpoints:
+**5. Run migrations and seed the database:**
+This will create sample patients and a default PHQ-9 Depression Screener instrument for easy testing.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+```bash
+docker compose exec app php artisan migrate:fresh --seed
+```
 
-#### Summary Endpoint
+## 📚 API Documentation (OpenAPI v3)
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+This project embraces an API-First Design approach.
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+A complete OpenAPI v3 specification is located in the root directory: openapi.yaml.
+To view the interactive documentation:
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+- Option A: Copy the contents of openapi.yaml and paste it into editor.swagger.io.
 
-#### Validation Rules
+- Option B: Import the file TTI_Assessment.postman_collection.json directly into Postman.
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
+## 🧪 Automated Testing
 
-### What We're Evaluating
+The application includes a suite of PHPUnit Feature Tests covering both the "Happy Path" and "Sad Path" of the core endpoints. To ensure the tests run lightning-fast and do not mutate the local MySQL database, they are configured to run in an isolated, in-memory SQLite database.
 
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
+Run the test suite:
 
-### Bonus (Not Required)
+```bash
+docker compose exec -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: app php artisan test
+```
 
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
+## 🏗️ Design Decisions & Trade-offs
 
-### Submission Instructions
+1. Database Normalization & Flexibility
+   Instead of lazily dumping submission answers into a JSON column, the submission_answers table is strictly normalized with value_int, value_bool, and value_text columns. This enforces strict data types at the database level and allows for lightning-fast SQL aggregations.
 
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
+    Composite indexes (patient_id, instrument_id, submitted_at) were added to ensure the Summary endpoint remains performant even with millions of rows.
 
-### Notes
+2. High-Performance Aggregations
+   The GET /patients/{patient}/summary endpoint anticipates that patients will submit the same instrument multiple times. Instead of retrieving all records and looping through them in PHP (which consumes massive memory), the API uses raw SQL AVG() and SUM() aggregates. The database engine crunches the math, keeping the API stateless and incredibly fast.
 
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+3. Eager Loading (Preventing N+1)
+   To prevent the classic N+1 query problem, endpoints returning collections utilize Eloquent's eager loading (->with(['instrument'])), ensuring that returning 100 submissions only ever requires exactly 2 database queries.
+
+4. Robust Validation & Custom Error Handling
+    - Dynamic Validation: Form Requests strictly validate incoming answers against the response_type defined in the database for that specific question (e.g., ensuring a scale_1_5 question receives an integer between 1 and 5). Free text responses are securely capped at 5,000 characters to prevent database overflow.
+    - Clean Exception Rendering: Laravel's default stack traces are intercepted in bootstrap/app.php to return clean, industry-standard JSON responses (e.g., returning {"message": "Patient not found."} instead of a generic HTML page).
+
+5. Security & Rate Limiting
+    - Mass Assignment: All models explicitly define their $fillable attributes.
+    - Rate Limiting: The API is protected by a dynamic rate limiter. The limit can be adjusted on the fly without changing code by updating the API_RATE_LIMIT variable in the .env file.
+
+## 🔮 What I'd Add With More Time
+
+- Clinical Cooldowns (Time Limits): Implementing business logic to prevent a patient from submitting the same instrument too frequently (e.g., locking a specific questionnaire for 7 days after submission) to align with clinical best practices.
+
+- Advanced Redis Caching: Instruments (questionnaires) are read-heavy but rarely change. Caching the GET /instruments payloads in Redis would drastically reduce database load. Furthermore, caching the Patient Summary results and only invalidating that cache upon a new submission would optimize reporting.
+
+- Authentication Scaffolding: Implementing Laravel Sanctum token-based authentication to secure endpoints, ensuring only authorized clinical staff can submit or view sensitive patient data.
+
+- CI/CD Pipeline: A GitHub Actions workflow to automatically run PHPUnit tests and static analysis (PHPStan) on every pull request.
