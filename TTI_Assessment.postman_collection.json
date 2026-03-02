@@ -1,0 +1,114 @@
+{
+    "info": {
+        "name": "TTI Backend Assessment",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1. Create Patient",
+            "request": {
+                "method": "POST",
+                "header": [
+                    { "key": "Accept", "value": "application/json" },
+                    { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"name\": \"John Doe\",\n    \"date_of_birth\": \"1990-05-15\",\n    \"mrn\": \"MRN-9999-TEST\"\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8080/api/patients",
+                    "protocol": "http",
+                    "host": ["localhost"],
+                    "port": "8080",
+                    "path": ["api", "patients"]
+                }
+            }
+        },
+        {
+            "name": "2. Create Instrument",
+            "request": {
+                "method": "POST",
+                "header": [
+                    { "key": "Accept", "value": "application/json" },
+                    { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"title\": \"Custom Pain Scale\",\n    \"description\": \"Used to evaluate lower back pain.\",\n    \"questions\": [\n        { \"order\": 1, \"prompt\": \"Rate your pain today.\", \"response_type\": \"scale_1_5\" },\n        { \"order\": 2, \"prompt\": \"Did you take medication?\", \"response_type\": \"yes_no\" },\n        { \"order\": 3, \"prompt\": \"Describe the pain.\", \"response_type\": \"free_text\" }\n    ]\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8080/api/instruments",
+                    "protocol": "http",
+                    "host": ["localhost"],
+                    "port": "8080",
+                    "path": ["api", "instruments"]
+                }
+            }
+        },
+        {
+            "name": "3. Submit Answers",
+            "request": {
+                "method": "POST",
+                "header": [
+                    { "key": "Accept", "value": "application/json" },
+                    { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"instrument_id\": 1,\n    \"answers\": [\n        { \"question_id\": 1, \"value\": 4 },\n        { \"question_id\": 2, \"value\": 5 },\n        { \"question_id\": 3, \"value\": true },\n        { \"question_id\": 4, \"value\": \"Feeling a bit better today.\" }\n    ]\n}"
+                },
+                "url": {
+                    "raw": "http://localhost:8080/api/patients/1/submissions",
+                    "protocol": "http",
+                    "host": ["localhost"],
+                    "port": "8080",
+                    "path": ["api", "patients", "1", "submissions"]
+                }
+            }
+        },
+        {
+            "name": "4. List Submissions",
+            "request": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": {
+                    "raw": "http://localhost:8080/api/patients/1/submissions",
+                    "protocol": "http",
+                    "host": ["localhost"],
+                    "port": "8080",
+                    "path": ["api", "patients", "1", "submissions"]
+                }
+            }
+        },
+        {
+            "name": "5. View Single Submission",
+            "request": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": {
+                    "raw": "http://localhost:8080/api/patients/1/submissions/1",
+                    "protocol": "http",
+                    "host": ["localhost"],
+                    "port": "8080",
+                    "path": ["api", "patients", "1", "submissions", "1"]
+                }
+            }
+        },
+        {
+            "name": "6. Get Patient Summary",
+            "request": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": {
+                    "raw": "http://localhost:8080/api/patients/1/summary?instrument_id=1",
+                    "protocol": "http",
+                    "host": ["localhost"],
+                    "port": "8080",
+                    "path": ["api", "patients", "1", "summary"],
+                    "query": [{ "key": "instrument_id", "value": "1" }]
+                }
+            }
+        }
+    ]
+}

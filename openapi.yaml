@@ -1,0 +1,237 @@
+openapi: 3.0.3
+info:
+  title: TTI Backend Assessment API
+  description: A RESTful API for managing patients, instruments (questionnaires), and tracking patient submissions over time.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api
+    description: Local Docker Environment
+
+paths:
+  /patients:
+    post:
+      summary: Create a new Patient
+      operationId: createPatient
+      tags:
+        - Patients
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientRequest"
+      responses:
+        "201":
+          description: Patient created successfully
+        "422":
+          description: Validation Error (e.g., MRN is not unique)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+  /instruments:
+    post:
+      summary: Create a new Instrument
+      operationId: createInstrument
+      tags:
+        - Instruments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstrumentRequest"
+      responses:
+        "201":
+          description: Instrument created successfully
+        "422":
+          description: Validation Error
+
+  /patients/{patient_id}/submissions:
+    get:
+      summary: List all Submissions for a Patient
+      operationId: listSubmissions
+      tags:
+        - Submissions
+      parameters:
+        - $ref: "#/components/parameters/patientId"
+      responses:
+        "200":
+          description: A paginated list of submissions
+        "404":
+          description: Patient not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotFoundError"
+    post:
+      summary: Submit Answers for an Instrument
+      operationId: submitAnswers
+      tags:
+        - Submissions
+      parameters:
+        - $ref: "#/components/parameters/patientId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionRequest"
+      responses:
+        "201":
+          description: Submission saved successfully
+        "404":
+          description: Patient not found
+        "422":
+          description: Validation Error (e.g., invalid scale value, text over 5000 chars)
+
+  /patients/{patient_id}/submissions/{submission_id}:
+    get:
+      summary: View a single Submission
+      operationId: getSubmission
+      tags:
+        - Submissions
+      parameters:
+        - $ref: "#/components/parameters/patientId"
+        - $ref: "#/components/parameters/submissionId"
+      responses:
+        "200":
+          description: Detailed submission answers
+        "404":
+          description: Patient or Submission not found
+
+  /patients/{patient_id}/summary:
+    get:
+      summary: Get aggregated Summary for a Patient's Instrument
+      operationId: getPatientSummary
+      tags:
+        - Summary
+      parameters:
+        - $ref: "#/components/parameters/patientId"
+        - in: query
+          name: instrument_id
+          required: true
+          schema:
+            type: integer
+          description: The ID of the instrument to aggregate
+      responses:
+        "200":
+          description: Aggregated math (averages, percentages, counts)
+        "404":
+          description: Patient or Instrument not found
+        "422":
+          description: Missing instrument_id query parameter
+
+components:
+  parameters:
+    patientId:
+      in: path
+      name: patient_id
+      required: true
+      schema:
+        type: integer
+      description: The ID of the patient
+    submissionId:
+      in: path
+      name: submission_id
+      required: true
+      schema:
+        type: integer
+      description: The ID of the submission
+
+  schemas:
+    PatientRequest:
+      type: object
+      required:
+        - name
+        - date_of_birth
+        - mrn
+      properties:
+        name:
+          type: string
+          example: Matt Lashey
+        date_of_birth:
+          type: string
+          format: date
+          example: "1972-04-02"
+        mrn:
+          type: string
+          description: Must be unique across all patients
+          example: MRN-12345
+
+    InstrumentRequest:
+      type: object
+      required:
+        - title
+        - questions
+      properties:
+        title:
+          type: string
+          example: PHQ-9 Depression Screener
+        questions:
+          type: array
+          items:
+            type: object
+            required:
+              - order
+              - prompt
+              - response_type
+            properties:
+              order:
+                type: integer
+                example: 1
+              prompt:
+                type: string
+                example: Little interest or pleasure in doing things?
+              response_type:
+                type: string
+                enum: [scale_1_5, yes_no, free_text]
+                example: scale_1_5
+
+    SubmissionRequest:
+      type: object
+      required:
+        - instrument_id
+        - answers
+      properties:
+        instrument_id:
+          type: integer
+          example: 1
+        answers:
+          type: array
+          items:
+            type: object
+            required:
+              - question_id
+              - value
+            properties:
+              question_id:
+                type: integer
+                example: 1
+              value:
+                description: Can be integer (1-5), boolean, or string (max 5000 chars) depending on the question's response_type.
+                example: 4
+
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+          example: The given data was invalid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            instrument_id:
+              - The instrument id field is required.
+
+    NotFoundError:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Patient not found.
