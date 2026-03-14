@@ -1,6 +1,6 @@
 # PRO API — Patient Reported Outcomes
 
-A RESTful API for submitting and retrieving Patient Reported Outcomes (PROs): structured symptom and quality-of-life reports tied to patient treatment.
+**Wave Health** — A RESTful API for submitting and retrieving Patient Reported Outcomes (PROs): structured symptom and quality-of-life reports tied to patient treatment.
 
 **Stack:** PHP 8.4+, Laravel 12, MySQL 8+
 
@@ -48,7 +48,7 @@ A RESTful API for submitting and retrieving Patient Reported Outcomes (PROs): st
 |-----------|----------------|
 | **Clean, readable code** | Clear naming, single responsibility; controllers delegate to services. |
 | **Separation of concerns** | Controllers (HTTP), Services (business logic), Models (data), Policies (authorization), Resources (response shape). |
-| **SOLID** | Dependency injection in controllers and services; policies for authorization; form requests for validation. |
+| **SOLID** | See [SOLID principles](#solid-principles-short) below. |
 
 ### 6. Security Awareness
 
@@ -58,6 +58,16 @@ A RESTful API for submitting and retrieving Patient Reported Outcomes (PROs): st
 | **Mass assignment protection** | All models use `$fillable`; no `$guarded = []`. |
 | **Input sanitization** | `trim()` on user strings in form requests; type checks on submission answers; validation on all inputs. |
 | **Safe delete** | Patient deactivation via `is_active=false`; no hard deletes of patient records. |
+
+#### SOLID principles (short)
+
+| Principle | Implementation |
+|-----------|----------------|
+| **S**ingle responsibility | Controllers handle HTTP only; services hold business logic; models handle data; policies handle authorization. |
+| **O**pen/closed | Form Requests are extended per endpoint; policies can be extended without modifying controllers. |
+| **L**iskov substitution | Services depend on interfaces/abstractions; models are swappable via Eloquent. |
+| **I**nterface segregation | Small, focused Form Requests and policies; no fat interfaces. |
+| **D**ependency inversion | Controllers and services receive dependencies via constructor injection; Laravel resolves them. |
 
 ---
 
