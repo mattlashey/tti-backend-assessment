@@ -1,97 +1,186 @@
 # TTI Backend Engineer Assessment
 
-## Patient Reported Outcomes (PRO) API
+Laravel API for managing patients, instruments, submissions, and patient summary reporting.
 
-### Overview
+## Requirements
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
+- PHP 8.2+
+- Composer
+- Docker / Docker Compose
 
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
+## Local Setup
 
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
+### 1. Install dependencies
 
-### Background
+```bash
+composer install
+```
 
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+### 2. Configure environment
 
-### Requirements
+Create `.env` if needed and make sure the database settings match:
 
-#### Data Model
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3307
+DB_DATABASE=tti_assessment
+DB_USERNAME=root
+DB_PASSWORD=root
+SESSION_DRIVER=file
+CACHE_STORE=file
+```
 
-Design and implement a schema to support the following:
+### 3. Start MySQL
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+```bash
+docker compose up -d
+```
 
-#### API Endpoints
+### 4. Generate app key
 
-Implement the following endpoints:
+```bash
+php artisan key:generate
+```
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+### 5. Run migrations and seed demo data
 
-#### Summary Endpoint
+```bash
+php artisan migrate
+php artisan db:seed
+```
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+### 6. Start the API
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+```bash
+php artisan serve
+```
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+API base URL:
 
-#### Validation Rules
+```text
+http://127.0.0.1:8000/api
+```
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
+## Reset the Database
 
-### What We're Evaluating
+```bash
+php artisan migrate:fresh --seed
+```
 
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
+## Run Feature Tests
 
-### Bonus (Not Required)
+Run all tests:
 
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
+```bash
+php artisan test
+```
 
-### Submission Instructions
+Run feature tests only:
 
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
+```bash
+php artisan test tests/Feature
+```
 
-### Notes
+## Endpoints
 
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+- `POST /api/patients`
+- `POST /api/instruments`
+- `POST /api/patients/{patient}/submissions`
+- `GET /api/patients/{patient}/submissions`
+- `GET /api/patients/{patient}/submissions/{submission}`
+- `GET /api/patients/{patient}/summary?instrument_id={id}`
+
+## Sample Payloads
+
+Create patient:
+
+```json
+{
+	"name": "Jane Doe",
+	"date_of_birth": "1990-05-12",
+	"mrn": "MRN-5001"
+}
+```
+
+Create instrument:
+
+```json
+{
+	"title": "Pain Intake",
+	"description": "Initial questionnaire",
+	"questions": [
+		{ "prompt": "Rate your pain", "question_order": 1, "response_type": "scale_1_5" },
+		{ "prompt": "Did you sleep well?", "question_order": 2, "response_type": "yes_no" },
+		{ "prompt": "Any comments?", "question_order": 3, "response_type": "free_text" }
+	]
+}
+```
+
+Create submission:
+
+```json
+{
+	"instrument_id": 5,
+	"submitted_at": "2026-03-22T18:00:00Z",
+	"answers": [
+		{ "instrument_question_id": 9, "value": 4 },
+		{ "instrument_question_id": 10, "value": true },
+		{ "instrument_question_id": 11, "value": "Feeling better this week" }
+	]
+}
+```
+
+## Postman
+
+Postman files are included in `postman/`.
+
+Import:
+- `postman/tti-backend-assessment.postman_collection.json`
+- `postman/tti-backend-assessment.postman_environment.json`
+
+In Postman:
+1. Click `Import`
+2. Import the collection JSON
+3. Import the environment JSON
+4. Select the `TTI Backend Assessment Local` environment in the top-right dropdown
+5. Confirm `base_url` is set to `http://127.0.0.1:8000/api`
+
+Recommended request order:
+1. `Create Patient`
+2. `Create Instrument`
+3. `Create Submission`
+4. `List Patient Submissions`
+5. `Get Single Submission`
+6. `Patient Summary`
+
+The create requests automatically save returned ids into the Postman environment so the later requests can be reused without manually editing ids each time.
+
+## Notes
+
+- MySQL runs in Docker on port `3307`
+- session and cache use file drivers to keep setup simple
+- demo seed data includes sample patients, one instrument, and multiple submissions for summary testing
+- submission answers are stored in typed columns:
+	- `answer_integer`
+	- `answer_boolean`
+	- `answer_text`
+
+## Summary Endpoint
+
+The summary endpoint returns:
+- total submissions
+- earliest and latest submission date
+- per-question aggregates for one patient and one instrument
+
+Aggregation rules:
+- `scale_1_5` -> average score
+- `yes_no` -> percentage of yes responses
+- `free_text` -> count of non-empty responses
+
+## Possible Next Improvements
+
+- add Swagger / OpenAPI docs
+- move summary aggregation further into SQL for larger datasets
+- containerize entire app
+- implement proper auth within routes

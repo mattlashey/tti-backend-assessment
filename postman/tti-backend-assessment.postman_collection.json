@@ -1,0 +1,261 @@
+{
+  "info": {
+    "_postman_id": "9b3d98f3-4e6c-4ab7-bb15-tti-backend-assessment",
+    "name": "TTI Backend Assessment",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection for manually testing the implemented TTI Backend Engineer Assessment API. Run the create requests first to populate environment variables automatically."
+  },
+  "item": [
+    {
+      "name": "Patients",
+      "item": [
+        {
+          "name": "Create Patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) {",
+                  "  pm.environment.set('patient_id', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"date_of_birth\": \"1990-05-12\",\n  \"mrn\": \"MRN-5001\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/patients",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "patients"
+              ]
+            },
+            "description": "Creates a patient and stores the returned patient id in the environment as patient_id."
+          },
+          "response": []
+        },
+        {
+          "name": "List Patient Submissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/patients/{{patient_id}}/submissions?per_page=15",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "patients",
+                "{{patient_id}}",
+                "submissions"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "15"
+                }
+              ]
+            },
+            "description": "Lists paginated submissions for the selected patient, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Patient Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/patients/{{patient_id}}/summary?instrument_id={{instrument_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "patients",
+                "{{patient_id}}",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "instrument_id",
+                  "value": "{{instrument_id}}"
+                }
+              ]
+            },
+            "description": "Returns the aggregated summary for one patient and one instrument."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Instruments",
+      "item": [
+        {
+          "name": "Create Instrument",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) {",
+                  "  pm.environment.set('instrument_id', body.data.id);",
+                  "}",
+                  "if (body.data && body.data.questions && body.data.questions.length >= 3) {",
+                  "  pm.environment.set('instrument_question_id_1', body.data.questions[0].id);",
+                  "  pm.environment.set('instrument_question_id_2', body.data.questions[1].id);",
+                  "  pm.environment.set('instrument_question_id_3', body.data.questions[2].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Pain Intake\",\n  \"description\": \"Initial questionnaire\",\n  \"questions\": [\n    { \"prompt\": \"Rate your pain\", \"question_order\": 1, \"response_type\": \"scale_1_5\" },\n    { \"prompt\": \"Did you sleep well?\", \"question_order\": 2, \"response_type\": \"yes_no\" },\n    { \"prompt\": \"Any comments?\", \"question_order\": 3, \"response_type\": \"free_text\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/instruments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "instruments"
+              ]
+            },
+            "description": "Creates an instrument and stores the instrument id and the first three question ids in the environment."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Submissions",
+      "item": [
+        {
+          "name": "Create Submission",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.id) {",
+                  "  pm.environment.set('submission_id', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instrument_id\": {{instrument_id}},\n  \"submitted_at\": \"2026-03-22T18:00:00Z\",\n  \"answers\": [\n    { \"instrument_question_id\": {{instrument_question_id_1}}, \"value\": 4 },\n    { \"instrument_question_id\": {{instrument_question_id_2}}, \"value\": true },\n    { \"instrument_question_id\": {{instrument_question_id_3}}, \"value\": \"Feeling better this week\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/patients/{{patient_id}}/submissions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "patients",
+                "{{patient_id}}",
+                "submissions"
+              ]
+            },
+            "description": "Creates a submission for the current patient and instrument and stores the returned submission id in the environment."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Single Submission",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/patients/{{patient_id}}/submissions/{{submission_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "patients",
+                "{{patient_id}}",
+                "submissions",
+                "{{submission_id}}"
+              ]
+            },
+            "description": "Fetches one submission with ordered answers and instrument info."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api"
+    }
+  ]
+}
