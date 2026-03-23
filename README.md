@@ -5,6 +5,7 @@ Laravel API for managing patients, instruments, submissions, and patient summary
 ## Requirements
 
 - PHP 8.2+
+- PHP extension: `pdo_mysql`
 - Composer
 - Docker / Docker Compose
 
@@ -18,7 +19,17 @@ composer install
 
 ### 2. Configure environment
 
-Create `.env` if needed and make sure the database settings match:
+Copy `.env.example` to `.env` if `.env` does not already exist:
+
+```bash
+Windows:
+copy .env.example .env
+
+macOS/Linux:
+cp .env.example .env
+```
+
+Then make sure the database settings match:
 
 ```env
 DB_CONNECTION=mysql
@@ -61,6 +72,26 @@ API base URL:
 ```text
 http://127.0.0.1:8000/api
 ```
+
+## Quick Verification
+
+After starting the API, you can verify the app quickly with:
+
+```bash
+php artisan test
+```
+
+Or hit the seeded summary endpoint directly after `php artisan migrate:fresh --seed`:
+
+```text
+GET http://127.0.0.1:8000/api/patients/1/summary?instrument_id=1
+```
+
+Expected seeded data after a fresh reset:
+
+- 3 patients
+- 1 instrument
+- 8 submissions
 
 ## Reset the Database
 
