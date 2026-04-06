@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StorePatientRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'date_of_birth' => 'required|date',
+            'mrn' => 'required|string|max:50|unique:patients,mrn',
+        ];
+    }
+
+    /**
+     * Get the custom messages for validator errors.
+     */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Patient name is required.',
+            'date_of_birth.required' => 'Date of birth is required.',
+            'date_of_birth.date' => 'Date of birth must be a valid date.',
+            'mrn.required' => 'MRN is required.',
+            'mrn.unique' => 'This MRN is already assigned to another patient.',
+        ];
+    }
+}
