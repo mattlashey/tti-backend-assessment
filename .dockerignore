@@ -1,0 +1,11 @@
+/vendor/
+/node_modules/
+.env
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+storage/*.key
+.DS_Store
+Thumbs.db
