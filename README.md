@@ -1,97 +1,76 @@
-# TTI Backend Engineer Assessment
+# Patient Reported Outcomes (PRO) API
 
-## Patient Reported Outcomes (PRO) API
+This project implements a RESTful API for managing Patient Reported Outcomes (PROs). Built with Laravel 11, it allows patients to submit structured symptom and quality-of-life reports tied to their treatment.
 
-### Overview
+## Setup Instructions
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
+Ensure you have Docker and Docker Compose installed on your local machine.
 
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
+1. **Start the Docker environment:**
+   ```bash
+   docker-compose up -d --build
+   ```
 
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
+2. **Install PHP dependencies:**
+   ```bash
+   docker-compose exec app composer install
+   ```
 
-### Background
+3. **Set up environment variables and generate application key:**
+   ```bash
+   docker-compose exec app cp .env.example .env
+   docker-compose exec app php artisan key:generate
+   ```
 
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+4. **Run database migrations and seed the database:**
+   ```bash
+   docker-compose exec app php artisan migrate --seed
+   ```
+   *(This will create the necessary tables and populate the database with sample patients, instruments, questions, and test submissions.)*
 
-### Requirements
+5. **Run tests:**
+   ```bash
+   docker-compose exec app php artisan test
+   ```
 
-#### Data Model
+6. **API Documentation (Postman):**
+   A Postman collection is included in the project locally to make testing the API endpoints easier.
+   - Open Postman and click **Import**.
+   - Select the `.json` collection file located in your project directory.
+   - You can now easily execute the pre-configured requests to test the API endpoints.
 
-Design and implement a schema to support the following:
+## Design Decisions & Trade-offs
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+1. **Service-Repository Pattern:**
+   Business logic is decoupled from Controllers via Services (e.g. `PatientService`, `SubmissionService`). This keeps the Controllers thin and separates HTTP request boundaries from the underlying data management.
 
-#### API Endpoints
+2. **The `value` column in answers:** 
+   Because answers can be integers, booleans, or strings, storing them as a single `TEXT` column (or `VARCHAR`) is the most common approach. In Laravel, you can easily cast this data on the fly or handle it via SQL (e.g. `CAST(value AS UNSIGNED)` for the `scale_1_5` aggregation in the summary endpoint). This simplifies the database schema and model insertion logic.
 
-Implement the following endpoints:
+3. **Complex Validation on FormRequests:**
+   Requests like `StoreSubmissionRequest` implement sophisticated validation logic within the `withValidator` method to ensure all questions belong to the specified instrument and answers strictly match their respective `response_type` (`scale_1_5`, `yes_no`, etc.), preventing invalid data from reaching the database.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+4. **Validation & Custom Error Handling:**
+   All incoming requests utilize Laravel's `FormRequest` classes to map to strict validation rules (like unique MRNs and mandatory arrays). If validation fails, it intercepts the request and instantly returns a standardized `422 Unprocessable Entity` JSON format with custom, user-friendly error messages designed to gracefully and safely communicate exactly what issues exist, without exposing stack traces.
 
-#### Summary Endpoint
+5. **Eager Loading:**
+   To ensure fast response times and avoid the common N+1 query problem, related models (such as loading associated questions when fetching an instrument) are explicitly eager loaded using Eloquent.
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+## Future Improvements
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+If I had more time, I would consider the following additions and improvements:
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+1. **Alternative Approach for Answers Storage:** 
+   If we anticipate millions of rows and want strictly optimized mathematical aggregations for the summary endpoint, we could use three distinct nullable columns (`value_int`, `value_bool`, `value_text`) and populate only the one corresponding to the `response_type`. This avoids casting in SQL during expensive aggregation queries. However, for a 3-4 hour project, a single value column is much cleaner to implement and maintain.
 
-#### Validation Rules
+2. **API Documentation:** 
+   Integrate automated API documentation (e.g., OpenAPI/Swagger) to allow frontend developers to easily test and integrate with the exposed endpoints visually without needing Postman.
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
+3. **Rate Limiting & Authentication:**
+   Implement API rate limiting or authentication scaffolding (using Laravel Sanctum, Passport, or Auth0) to protect sensitive healthcare data, ensuring patients or clinicians can only access records securely and legitimately.
 
-### What We're Evaluating
+4. **Database-Level Aggregation:**
+   Refactoring the current Application-Level collections aggregation (which calculates data in PHP memory) to optimized Database-Level SQL aggregations to handle immense patient scale.
 
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
-
-### Bonus (Not Required)
-
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
-
-### Submission Instructions
-
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
-
-### Notes
-
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+5. **Caching Mechanism:**
+   Caching the generated summary responses. Since historical patient answers do not change, caching these responses for future requests avoids expensive database lookups and re-computation.
