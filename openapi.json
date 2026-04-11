@@ -1,0 +1,218 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Wave Health API",
+    "description": "Clinical data tracking API for instruments and patient submissions.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000/api",
+      "description": "Local Docker Environment"
+    }
+  ],
+  "paths": {
+    "/instruments": {
+      "post": {
+        "summary": "Create a new medical instrument",
+        "description": "Creates an instrument with nested questions.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Instrument"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Instrument created successfully"
+          }
+        }
+      }
+    },
+    "/patients/{patientId}/submissions": {
+      "get": {
+        "summary": "List patient submissions",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A paginated list of submissions"
+          }
+        }
+      },
+      "post": {
+        "summary": "Record a new submission",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Submission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Submission recorded successfully"
+          }
+        }
+      }
+    },
+    "/patients/{patientId}/submissions/{submissionId}": {
+      "get": {
+        "summary": "Get submission details",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Submission with all nested answers"
+          }
+        }
+      }
+    },
+    "/patients/{patientId}/summary": {
+      "get": {
+        "summary": "Get patient clinical summary",
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "instrument_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated metrics (Averages, Percentages, etc.)"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Instrument": {
+        "required": [
+          "questions",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Instrument_questions"
+            }
+          }
+        }
+      },
+      "Submission": {
+        "required": [
+          "answers",
+          "instrument_id",
+          "submitted_at"
+        ],
+        "type": "object",
+        "properties": {
+          "instrument_id": {
+            "type": "integer"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Instrument_questions": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "response_type": {
+            "type": "string",
+            "enum": [
+              "scale_1_5",
+              "yes_no",
+              "free_text"
+            ]
+          },
+          "order_index": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}
