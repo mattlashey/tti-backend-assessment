@@ -4,7 +4,8 @@ services:
         environment:
             MYSQL_ROOT_PASSWORD: root
             MYSQL_DATABASE: tti_backend_assessment
-            MYSQL_USER: root
+            MYSQL_USER: laravel
+            MYSQL_PASSWORD: root
         ports:
             - "3306:3306"
         volumes:
