@@ -1,97 +1,163 @@
-# TTI Backend Engineer Assessment
+# PRO API — Patient Reported Outcomes
 
-## Patient Reported Outcomes (PRO) API
+A RESTful API built with Laravel 11, MySQL 8, and PHP 8.4 for managing patient-reported outcome submissions across clinical instruments.
 
-### Overview
+---
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
-
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
-
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
-
-### Background
-
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+## Setup Instructions
 
 ### Requirements
+- PHP 8.4+
+- Laravel 11
+- MySQL 8+
+- Composer
 
-#### Data Model
+### Installation
 
-Design and implement a schema to support the following:
+```bash
+git clone <your-fork-url>
+cd <project-root-directory>
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+Configure your `.env`:
+```env
+APP_NAME=ProAPI
+APP_ENV=local
+APP_KEY=<generated in last step>
+APP_DEBUG=true
+APP_URL=http://localhost:8000
 
-#### API Endpoints
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=pro_apis
+DB_USERNAME=root or your_username
+DB_PASSWORD=your_password
+```
 
-Implement the following endpoints:
+Run migrations and seed:
+```bash
+php artisan migrate
+php artisan db:seed
+```
+
+Start the server:
+```bash
+php artisan serve
+```
+
+---
+
+## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+| POST | `/api/register` | Register a new user and receive API token |
+| POST | `/api/login` | Login and receive API token |
+| POST | `/api/logout` | Revoke current API token |
+| POST | `/api/patients` | Create a new patient |
+| POST | `/api/instruments` | Create an instrument with questions |
+| POST | `/api/patients/{id}/submissions` | Submit a completed instrument |
+| GET | `/api/patients/{id}/submissions` | List submissions (paginated, newest first) |
+| GET | `/api/patients/{id}/submissions/{id}` | Get a single submission with answers |
+| GET | `/api/patients/{id}/summary?instrument_id={id}` | Aggregated summary per question type |
 
-#### Summary Endpoint
+All endpoints except `/register` and `/login` require a Bearer token in the Authorization header:
+```
+Authorization: Bearer <your-token>
+```
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+---
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+## API Documentation
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+The API is documented using OpenAPI 3.0 spec in `openapi.yaml`.
 
-#### Validation Rules
+To view it in Swagger UI:
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
+1. Go to [https://editor.swagger.io](https://editor.swagger.io)
+2. Paste the contents of `openapi.yaml`
+3. The full interactive API documentation will render on the right
 
-### What We're Evaluating
+---
 
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
+## Design Decisions
 
-### Bonus (Not Required)
+### Single `value` column for answers
+All answer types (scale_1_5, yes_no, free_text) are stored as strings in a single `value` column. Type coercion happens at the API Resource layer — integers for scale, booleans for yes/no, strings for free text. This keeps the schema simple and avoids polymorphic complexity that isn't warranted at this scale.
 
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
+### Conditional aggregation in a single query
+The summary endpoint uses a single SQL query with `AVG(CASE WHEN ...)`, `SUM(CASE WHEN ...)`, and `COUNT(CASE WHEN ...)` rather than loading all records into PHP memory. This keeps the summary endpoint performant as submission volume grows.
 
-### Submission Instructions
+### Eager loading throughout
+All endpoints that return nested relationships use eager loading (`with()`) to prevent N+1 queries.
 
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
+### Submission validation
+The `StoreSubmissionRequest` uses a custom `after()` hook to cross-validate answers against their question's response type after basic validation passes. This catches type mismatches (e.g. a string submitted for a scale question) and ensures all questions in an instrument are answered before persisting anything.
 
-### Notes
+### Transaction on submission store
+The submission and its answers are written inside a `DB::transaction()` to ensure atomicity — no partial submissions can exist in the database.
 
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+### Summary caching
+Summary results are cached for 10 minutes per patient + instrument combination. The cache is invalidated immediately when a new submission is stored. Note: in a stricter PHI compliance environment, caching patient data would require additional review and may be disabled entirely.
+
+### Composite indexes
+Composite indexes on `(patient_id, instrument_id)` for submissions and `(submission_id, question_id)` for answers directly serve the most expensive queries — the summary aggregation and the answer join — without relying on separate single-column indexes.
+
+### Rate limiting
+Auth endpoints are throttled to 10 requests per minute. All other API endpoints are throttled to 60 requests per minute per token.
+
+---
+
+## What I Would Add With More Time
+
+- **PHI audit logging** — Log every read and write of patient data (who, when, which record) as a compliance requirement for healthcare applications
+- **Soft deletes** — On patients and submissions rather than hard deletes, preserving data integrity and supporting audit trails
+- **Read replica routing** — Route summary and list queries to a read replica, keeping writes on the primary database
+- **Queued submission processing** — Accept submissions instantly via the API and process answer validation and storage asynchronously via a queued job for high-volume scenarios
+- **Pagination on summary questions** — If an instrument grows to 50+ questions, the summary response payload becomes large
+- **Refresh token support** — Current Sanctum implementation issues a single long-lived token; a refresh token pattern would be more appropriate for clinical applications
+- **Role-based access control** — Separate permissions for clinicians (read all patients) vs patients (read own data only)
+
+---
+
+## Running Tests
+
+```bash
+php artisan test
+```
+
+12 tests, 34 assertions — all passing.
+
+---
+
+## Docker Setup
+
+### Requirements
+- Docker
+- Docker Compose
+
+### Steps
+
+```bash
+cp .env.docker .env
+docker-compose up -d
+docker-compose exec app php artisan key:generate
+docker-compose exec app php artisan migrate
+docker-compose exec app php artisan db:seed
+```
+
+The API will be available at `http://localhost:8000/api`
+
+To run tests inside Docker:
+```bash
+docker-compose exec app php artisan test
+```
+
+To stop:
+```bash
+docker-compose down
+```
