@@ -16,6 +16,12 @@ use App\Enums\Role;
 
 #[Fillable(['name', 'email', 'password','role'])]
 #[Hidden(['password', 'remember_token'])]
+/**
+ * @method static User create(array $attributes = [])
+ * @method static User findOrFail(int|string $id)
+ * @method static User|null find(int|string $id)
+ * @method static \Illuminate\Database\Eloquent\Builder where(string|\Closure $column, mixed $operator = null, mixed $value = null)
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
