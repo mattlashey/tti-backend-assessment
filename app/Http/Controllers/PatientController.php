@@ -9,12 +9,28 @@ use App\Models\Instrument;
 use App\Models\Patient;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 
 class PatientController extends Controller
 {
     use AuthorizesRequests;
 
+    public function index(): AnonymousResourceCollection
+    {
+        $this->authorize('viewAny', Patient::class);
+
+        $patients = Patient::orderBy('name')->get();
+
+        return PatientResource::collection($patients);
+    }
+
+    public function show(Patient $patient): JsonResponse
+    {
+        $this->authorize('view', $patient);
+
+        return (new PatientResource($patient))->response();
+    }
     public function store(StorePatientRequest $request): JsonResponse
     {
         $this->authorize('create', Patient::class);

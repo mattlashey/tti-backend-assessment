@@ -4,10 +4,15 @@ namespace App\Policies;
 
 use App\Models\Patient;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class PatientPolicy
 {
+    /** Only clinicians may list all patients. */
+    public function viewAny(User $user): bool
+    {
+        return $user->isClinician();
+    }
+
     /** Only clinicians may create patient records. */
     public function create(User $user): bool
     {

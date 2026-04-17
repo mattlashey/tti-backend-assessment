@@ -15,8 +15,11 @@ test('update patient->user_id with user->id.', function () {
     expect($patient->user_id)->toBe($user->id);
 });
 
+test('unauthenticated cannot access patient routes', function () {
+    $patient = Patient::create(['name' => 'X', 'date_of_birth' => '1990-01-01', 'mrn' => 'U-PAT-001']);
 
-test('unauthenticated cannot create a patient', function () {
+    $this->getJson('/api/patients')->assertStatus(401);
+    $this->getJson("/api/patients/{$patient->id}")->assertStatus(401);
     $this->postJson('/api/patients', [])->assertStatus(401);
 });
 
@@ -67,4 +70,50 @@ test('rejects missing required fields', function () {
         ->postJson('/api/patients', [])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['name', 'date_of_birth', 'mrn']);
+});
+
+test('clinician lists all patients', function () {
+    Patient::create(['name' => 'Alice', 'date_of_birth' => '1990-01-01', 'mrn' => 'LST-001']);
+    Patient::create(['name' => 'Bob',   'date_of_birth' => '1991-01-01', 'mrn' => 'LST-002']);
+
+    $response = $this->actingAs(clinician())
+        ->getJson('/api/patients')
+        ->assertStatus(200);
+
+    expect($response->json('data'))->toHaveCount(2);
+});
+
+test('patient user cannot list all patients', function () {
+    $patient = Patient::create(['name' => 'Me', 'date_of_birth' => '1990-01-01', 'mrn' => 'LST-003']);
+
+    $this->actingAs(patientUser($patient))
+        ->getJson('/api/patients')
+        ->assertStatus(403);
+});
+
+
+test('clinician can view any patient', function () {
+    $patient = Patient::create(['name' => 'Alice', 'date_of_birth' => '1990-01-01', 'mrn' => 'SHW-001']);
+
+    $this->actingAs(clinician())
+        ->getJson("/api/patients/{$patient->id}")
+        ->assertStatus(200)
+        ->assertJsonPath('data.mrn', 'SHW-001');
+});
+
+test('patient user can view their own record', function () {
+    $patient = Patient::create(['name' => 'Me', 'date_of_birth' => '1990-01-01', 'mrn' => 'SHW-002']);
+
+    $this->actingAs(patientUser($patient))
+        ->getJson("/api/patients/{$patient->id}")
+        ->assertStatus(200);
+});
+
+test('patient user cannot view another patients record', function () {
+    $mine  = Patient::create(['name' => 'Mine',  'date_of_birth' => '1990-01-01', 'mrn' => 'SHW-003']);
+    $other = Patient::create(['name' => 'Other', 'date_of_birth' => '1990-01-01', 'mrn' => 'SHW-004']);
+
+    $this->actingAs(patientUser($mine))
+        ->getJson("/api/patients/{$other->id}")
+        ->assertStatus(403);
 });

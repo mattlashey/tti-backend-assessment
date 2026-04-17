@@ -22,7 +22,10 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/instruments', [InstrumentController::class, 'index']);
     Route::post('/instruments', [InstrumentController::class, 'store']);
+    Route::get('/instruments/{instrument}', [InstrumentController::class, 'show']);
+
     Route::post('/patients', [PatientController::class, 'store']);
     Route::prefix('/patients/{patient}')->group(function () {
         Route::post('/submissions', [SubmissionController::class, 'store']);
