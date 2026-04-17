@@ -108,6 +108,34 @@ test('rejects yes_no answer that is not boolean', function () {
         ->assertJsonValidationErrors('answers.0.value');
 });
 
+
+test('free_text answer accepts an empty string', function () {
+    $patient = Patient::create(['name' => 'Test', 'date_of_birth' => '1990-01-01', 'mrn' => 'T-007e']);
+    [$instrument, [$q1]] = makeInstrument([['response_type' => 'free_text']]);
+
+    $this->actingAs(clinician())
+        ->postJson("/api/patients/{$patient->id}/submissions", [
+            'instrument_id' => $instrument->id,
+            'answers'       => [['question_id' => $q1->id, 'value' => '']],
+        ])
+        ->assertStatus(201);
+
+    $this->assertDatabaseHas('answers', ['question_id' => $q1->id, 'value_text' => '']);
+});
+
+test('rejects free_text null answer', function () {
+    $patient = Patient::create(['name' => 'Test', 'date_of_birth' => '1990-01-01', 'mrn' => 'T-007f']);
+    [$instrument, [$q1]] = makeInstrument([['response_type' => 'free_text']]);
+
+    $this->actingAs(clinician())
+        ->postJson("/api/patients/{$patient->id}/submissions", [
+            'instrument_id' => $instrument->id,
+            'answers'       => [['question_id' => $q1->id, 'value' => null]],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('answers.0.value');
+});
+
 test('rejects free_text answer that is not a string', function () {
     $patient = Patient::create(['name' => 'Test', 'date_of_birth' => '1990-01-01', 'mrn' => 'T-007b']);
     [$instrument, [$q1]] = makeInstrument([['response_type' => 'free_text']]);
