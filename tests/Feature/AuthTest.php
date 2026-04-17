@@ -105,7 +105,17 @@ test('login rejects wrong password', function () {
     ])->assertStatus(401);
 });
 
-// logout
+test('login rejects missing credentials', function () {
+    $this->postJson('/api/auth/login', [])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['email', 'password']);
+});
+
+
+test('unauthenticated user cannot logout', function () {
+    $this->postJson('/api/auth/logout')->assertStatus(401);
+});
+
 
 test('authenticated user can logout', function () {
     $user  = User::factory()->create();
@@ -120,7 +130,9 @@ test('authenticated user can logout', function () {
     expect($user->tokens()->count())->toBe(0);
 });
 
-// me
+test('unauthenticated user cannot access me', function () {
+    $this->getJson('/api/auth/me')->assertStatus(401);
+});
 
 test('me returns current user', function () {
     $user = User::factory()->clinician()->create();
