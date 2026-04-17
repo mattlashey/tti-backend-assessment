@@ -4,14 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Patient;
 use App\Models\Submission;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function answer;
 use function clinician;
 use function makeInstrument;
 use function patientUser;
-
-uses(RefreshDatabase::class);
 
 test('unauthenticated cannot access submission routes', function () {
     $patient = Patient::create(['name' => 'X', 'date_of_birth' => '1990-01-01', 'mrn' => 'U-SUB-001']);

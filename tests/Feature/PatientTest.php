@@ -4,12 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Patient;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function clinician;
 use function patientUser;
-
-uses(RefreshDatabase::class);
 
 test('update patient->user_id with user->id.', function () {
     $user = User::factory()->patient()->create();

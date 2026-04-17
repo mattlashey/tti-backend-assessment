@@ -3,12 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Patient;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
 use function clinician;
 use function patientUser;
-
-uses(RefreshDatabase::class);
 
 test('unauthenticated cannot create an instrument', function () {
     $this->postJson('/api/instruments', [])->assertStatus(401);

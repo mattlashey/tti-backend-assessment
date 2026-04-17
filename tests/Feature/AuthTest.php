@@ -2,9 +2,7 @@
 
 use App\Models\Patient;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
-uses(RefreshDatabase::class);
 // register
 test('clinician can register', function () {
     $response = $this->postJson('/api/auth/register', [
