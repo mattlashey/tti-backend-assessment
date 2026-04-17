@@ -7,23 +7,15 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreInstrumentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return false;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
-            //
+            'title'                      => ['required', 'string', 'max:255'],
+            'description'                => ['nullable', 'string'],
+            'questions'                  => ['required', 'array', 'min:1'],
+            'questions.*.prompt'         => ['required', 'string'],
+            'questions.*.response_type'  => ['required', 'string', 'in:scale_1_5,yes_no,free_text'],
+            'questions.*.sort_order'     => ['nullable', 'integer', 'min:0'],
         ];
     }
 }
