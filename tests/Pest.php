@@ -54,3 +54,29 @@ function patientUser(\App\Models\Patient $patient): \App\Models\User
     $patient->update(['user_id' => $user->id]);
     return $user;
 }
+
+function makeInstrument(array $questionDefs = []): array
+{
+    $instrument = \App\Models\Instrument::create(['title' => 'Test Instrument', 'description' => null]);
+    $questions  = [];
+    foreach ($questionDefs as $i => $def) {
+        $questions[] = \App\Models\Question::create([
+            'instrument_id' => $instrument->id,
+            'prompt'        => $def['prompt'] ?? "Q{$i}",
+            'response_type' => $def['response_type'],
+            'sort_order'    => $i,
+        ]);
+    }
+    return [$instrument, $questions];
+}
+
+function answer(\App\Models\Submission $submission, \App\Models\Question $question, mixed $value): void
+{
+    $row = ['question_id' => $question->id];
+    match ($question->response_type) {
+        'scale_1_5' => $row['value_integer'] = (int) $value,
+        'yes_no'    => $row['value_boolean'] = (bool) $value,
+        'free_text' => $row['value_text']    = (string) $value,
+    };
+    $submission->answers()->create($row);
+}
