@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * @method static static findOrFail(int|string $id)
  * @method static Instrument create(array $attributes = [])
  */
 class Instrument extends Model

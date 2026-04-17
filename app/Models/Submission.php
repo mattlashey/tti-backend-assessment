@@ -7,6 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @method static static create(array $attributes = [])
+ * @method static static findOrFail(int|string $id)
+ * @method static static|null find(int|string $id)
+ * @method static \Illuminate\Database\Eloquent\Builder where(string|\Closure $column, mixed $operator = null, mixed $value = null)
+ */
 class Submission extends Model
 {
     /** @use HasFactory<\Database\Factories\SubmissionFactory> */
