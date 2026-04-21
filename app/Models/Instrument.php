@@ -20,4 +20,9 @@ class Instrument extends Model
     {
         return $this->hasMany(InstrumentQuestion::class)->orderBy('sort_order');
     }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
 }

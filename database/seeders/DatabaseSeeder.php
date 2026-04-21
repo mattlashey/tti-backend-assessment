@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             PatientSeeder::class,
             InstrumentSeeder::class,
+            SubmissionSeeder::class,
         ]);
     }
 }
