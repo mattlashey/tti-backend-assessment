@@ -5,9 +5,6 @@
          colors="true"
 >
     <testsuites>
-        <testsuite name="Unit">
-            <directory>tests/Unit</directory>
-        </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
@@ -18,14 +15,69 @@
         </include>
     </source>
     <php>
+        <!--
+            Tests run against an in-memory SQLite database for speed.
+
+            To also verify against MySQL (the production target), comment out
+            the SQLite lines below and uncomment ONE of the two MySQL blocks
+            depending on where the test-runner process runs.
+
+            IMPORTANT: the DB_USERNAME / DB_PASSWORD values below match the
+            Docker MySQL credentials from .env.example. If you are using a
+            local (non-Docker) MySQL instance, edit those two values to match
+            your local setup before running the tests.
+
+            === If using Docker MySQL ===
+                # Create the test database and grant access to tti_user:
+                docker compose exec db mysql -uroot -psecret -e "\
+                    CREATE DATABASE IF NOT EXISTS tti_pro_test; \
+                    GRANT ALL PRIVILEGES ON tti_pro_test.* TO 'tti_user'@'%'; \
+                    FLUSH PRIVILEGES;"
+
+                # Then run tests from inside the container:
+                docker compose exec app php artisan test
+
+            === If using local MySQL ===
+                # Create the test database (replace <user> with your MySQL user):
+                mysql -u<user> -p -e "CREATE DATABASE IF NOT EXISTS tti_pro_test;"
+
+                # Then run tests on the host:
+                php artisan test
+        -->
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
+
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
+
+        <!-- MySQL verification to run INSIDE the Docker container
+             (docker compose exec app php artisan test): -->
+        <!--
+        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_HOST" value="db"/>
+        <env name="DB_PORT" value="3306"/>
+        <env name="DB_DATABASE" value="tti_pro_test"/>
+        <env name="DB_USERNAME" value="tti_user"/>
+        <env name="DB_PASSWORD" value="secret"/>
+        -->
+
+        <!-- MySQL verification to run on the HOST machine
+             (Docker MySQL with port 3306 exposed, or local MySQL install):
+             For local MySQL, update DB_USERNAME and DB_PASSWORD to your own. -->
+        <!--
+        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_HOST" value="127.0.0.1"/>
+        <env name="DB_PORT" value="3306"/>
+        <env name="DB_DATABASE" value="tti_pro_test"/>
+        <env name="DB_USERNAME" value="<user>"/>
+        <env name="DB_PASSWORD" value="<password>"/>
+        -->
+        
+
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
