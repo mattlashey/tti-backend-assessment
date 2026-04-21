@@ -196,6 +196,13 @@ class SubmissionTest extends TestCase
         $response->assertStatus(404);
     }
 
+    public function test_patient_with_no_submissions_returns_empty_list(): void
+    {
+        $this->getJson("/api/patients/{$this->patient->id}/submissions")
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'data');
+    }
+
     public function test_can_view_single_submission_with_answers(): void
     {
         $submission = Submission::create([

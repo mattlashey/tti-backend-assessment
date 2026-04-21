@@ -103,4 +103,38 @@ class AuthTest extends TestCase
             'id' => $tokenId,
         ]);
     }
+
+    public function test_protected_endpoint_denies_unauthenticated_request(): void
+    {
+        $response = $this->postJson('/api/patients', [
+            'name' => 'Walter White',
+            'date_of_birth' => '1985-06-15',
+            'mrn' => 'MRN-001',
+        ]);
+
+        $response->assertStatus(401);
+    }
+
+    public function test_protected_endpoint_allows_authenticated_request(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('secret-password'),
+        ]);
+
+        $tokenResponse = $this->postJson('/api/auth/token', [
+            'email' => $user->email,
+            'password' => 'secret-password',
+        ]);
+
+        $token = $tokenResponse->json('data.token');
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/patients', [
+                'name' => 'Walter White',
+                'date_of_birth' => '1985-06-15',
+                'mrn' => 'MRN-001',
+            ]);
+
+        $response->assertStatus(201);
+    }
 }
