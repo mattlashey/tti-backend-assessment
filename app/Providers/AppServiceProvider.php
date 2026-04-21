@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Repositories\Contracts\InstrumentRepositoryInterface;
 use App\Repositories\Contracts\PatientRepositoryInterface;
+use App\Repositories\InstrumentRepository;
 use App\Repositories\PatientRepository;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -17,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PatientRepositoryInterface::class, PatientRepository::class);
+        $this->app->bind(InstrumentRepositoryInterface::class, InstrumentRepository::class);
     }
 
     /**
