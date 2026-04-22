@@ -1,97 +1,149 @@
-# TTI Backend Engineer Assessment
+# Wave Health PRO API
 
-## Patient Reported Outcomes (PRO) API
+A RESTful API for collecting and aggregating **Patient Reported Outcomes (PRO)**, structured symptom questionnaires ("instruments") that patients complete over time.
 
-### Overview
+Built as a submission for the TTI Backend Engineer Assessment.
 
-Build a RESTful API that allows patients to submit and retrieve Patient Reported Outcomes (PROs); structured symptom and quality-of-life reports tied to their treatment. This exercise reflects the kind of work you would do on the Wave Health platform.
+- **Stack:** PHP 8.4, Laravel 13, MySQL 8, Sanctum
+- **Docs:** [`docs/openapi.yaml`](docs/openapi.yaml). Paste into [editor.swagger.io](https://editor.swagger.io/) for rendered docs.
 
-**Time expectation:** 3–4 hours. We respect your time. Focus on quality over quantity. A well-architected subset is better than a rushed complete solution.
+---
 
-**Stack:** PHP 8.4+, Laravel 11+, MySQL 8+
+## Requirements
 
-### Background
+- PHP 8.4+
+- Composer 2
+- MySQL 8+ (or Docker)
 
-Wave Health helps patients with chronic conditions track their treatment experiences. Patients periodically complete questionnaires (called "instruments") that capture symptoms, side effects, and quality of life. Clinicians use this data to monitor patients remotely.
+---
 
-### Requirements
+## Setup
 
-#### Data Model
+Two supported paths: Docker (recommended, zero host setup) or local PHP/MySQL.
 
-Design and implement a schema to support the following:
+### Docker
 
-- **Patients** — A patient has a name, date of birth, and a medical record number (MRN)
-- **Instruments** — A questionnaire template with a title, description, and a set of ordered questions. Each question has a prompt and a response type (one of: `scale_1_5`, `yes_no`, `free_text`)
-- **Submissions** — A completed instance of an instrument by a patient at a specific date/time, containing the patient's answers to each question
+```bash
+git clone <repo-url> wave-pro
+cd wave-pro
+cp .env.example .env
 
-#### API Endpoints
+docker compose up -d --build
+docker compose exec app composer install
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed
+```
 
-Implement the following endpoints:
+API is available at `http://localhost:8000`.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/patients` | Create a new patient |
-| `POST` | `/api/instruments` | Create a new instrument with questions |
-| `POST` | `/api/patients/{id}/submissions` | Submit a completed instrument for a patient |
-| `GET` | `/api/patients/{id}/submissions` | List all submissions for a patient (paginated, newest first) |
-| `GET` | `/api/patients/{id}/submissions/{id}` | Get a single submission with all answers |
-| `GET` | `/api/patients/{id}/summary` | Aggregate summary (see below) |
+### Local (no Docker)
 
-#### Summary Endpoint
+The default `.env.example` is tuned for Docker (`DB_HOST=db`). For a local MySQL instance, change the DB block to point at `127.0.0.1` with your own credentials: 
 
-`GET /api/patients/{id}/summary?instrument_id={id}`
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=tti_pro
+DB_USERNAME=<your-user>
+DB_PASSWORD=<your-password>
+```
 
-Returns an aggregated view of a patient's responses to a specific instrument over time:
+then:
 
-- For `scale_1_5` questions: return the **average score** across all submissions
-- For `yes_no` questions: return the **percentage of "yes" responses**
-- For `free_text` questions: return the **count of submissions** with a non-empty response
-- Include the **total number of submissions** and the **date range** (earliest to latest)
+```bash
+cp .env.example .env
+composer install
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+```
 
-#### Validation Rules
+### Authentication
 
-- Submissions must reference a valid patient and instrument
-- All questions in the instrument must be answered
-- Answers must match the question's response type:
-  - `scale_1_5`: integer between 1 and 5
-  - `yes_no`: boolean
-  - `free_text`: string (may be empty)
-- MRN must be unique across patients
-- Return appropriate error responses with clear messages
+All endpoints except `POST /api/auth/token` require a Sanctum bearer token. The seeder creates a default clinician for local testing: `clinician@wavehealth.test` / `password`. See `docs/openapi.yaml` for the token flow.
 
-### What We're Evaluating
+### Tests
 
-| Area | What We're Looking For |
-|------|----------------------|
-| **Database Design** | Normalized schema, appropriate indexes, well-thought-out relationships and migrations |
-| **API Design** | RESTful conventions, consistent response structures, proper HTTP status codes |
-| **Laravel Proficiency** | Effective use of Eloquent, Form Requests, Resources, and other Laravel patterns |
-| **Validation & Error Handling** | Robust input validation, graceful error responses, edge case handling |
-| **Code Quality** | Clean, readable code with clear naming, separation of concerns, and SOLID principles |
-| **Security Awareness** | Consideration for data sensitivity; mass assignment protection, input sanitization, etc. |
+```bash
+php artisan test
+```
 
-### Bonus (Not Required)
+Tests run against in-memory SQLite. To verify against MySQL, see the commented block in the `phpunit.xml`.
 
-- Automated tests (Feature or Unit) for key endpoints
-- API documentation (e.g., OpenAPI/Swagger or a simple markdown doc)
-- Docker Compose setup for local development
-- Rate limiting or authentication scaffolding
-- Any performance considerations (query optimization, eager loading, caching)
+---
 
-### Submission Instructions
+## Endpoints
 
-1. **Fork** the repository
-2. Complete the exercise on a feature branch
-3. Open a **Pull Request** back to the original repository with:
-   - A clear PR description summarizing your approach
-   - A `README.md` that includes:
-     - Setup instructions (we should be able to run it locally)
-     - Any design decisions or trade-offs you made
-     - What you would improve or add with more time
-4. Include database migrations and a seeder with sample data
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/auth/token` | Issue a bearer token |
+| `POST` | `/api/auth/logout` | Revoke the current token |
+| `POST` | `/api/patients` | Create a patient |
+| `POST` | `/api/instruments` | Create an instrument with ordered questions |
+| `POST` | `/api/patients/{patient}/submissions` | Submit a completed instrument |
+| `GET` | `/api/patients/{patient}/submissions` | List submissions (paginated, newest first) |
+| `GET` | `/api/patients/{patient}/submissions/{submission}` | Get a submission with answers |
+| `GET` | `/api/patients/{patient}/summary?instrument_id=X` | Aggregated summary for an instrument |
 
-### Notes
+Full request/response schemas and error shapes are in `docs/openapi.yaml`.
 
-- This is a simplified version of a real domain we work in. Don't overthink it — we want to see how you approach the problem, not a production-ready system.
-- If you have questions or need clarification, email armando@tti.care. Asking good questions is a positive signal.
-- We will review your submission before the technical interview and use it as a starting point for discussion. Be prepared to walk through your design decisions and talk about how you'd extend it.
+---
+
+## Design decisions
+
+- **Service + Repository + Interface layering.** Controllers are thin (validate, delegate, return a resource). Business logic lives in services. Data access sits behind repository interfaces bound in `AppServiceProvider`.
+
+- **Typed answer columns over JSON blob.** `submission_answers` uses three nullable columns (`value_int`, `value_bool`, `value_text`), one populated per answer based on the question's response type. This makes SQL level aggregation straightforward and lets the database enforce integrity.
+
+- **`response_type` as string + PHP enum cast.** MySQL `ENUM` is the conventional choice but painful to evolve. Storing as string with `QuestionType` controlling the allowed values, enforced by Eloquent casts and `FormRequest` validation, keeps type safety without migration pain.
+
+- **SQL-level aggregation in the summary endpoint.** Averages, percentages, and counts are computed in the database, not in PHP. A composite `[patient_id, instrument_id, submitted_at]` index on `submissions` keeps it fast as submission volume grows.
+
+- **Eager loading and column-scoped relations.** Every endpoint that returns related data loads it explicitly (e.g. `with('instrument:id,title')` on the submission list) to avoid N+1 and to skip unused columns.
+
+- **Transactional writes.** `SubmissionService::create` wraps the submission plus its answers in `DB::transaction` so partial writes can't leave a questionnaire half-persisted.
+
+- **Nested route-model binding with `scopeBindings()`.** `/patients/{patient}/submissions/{submission}` returns 404 when a submission belongs to another patient, without leaking that the submission exists.
+
+- **Unified JSON 404 handler.** `bootstrap/app.php` catches both `ModelNotFoundException` (route-bound model missing) and `NotFoundHttpException` (unknown URL) for anything under `/api/*`, returning `{"message":"Resource not found."}`. Without it, unknown routes return Laravel's HTML error page to JSON clients.
+
+- **Auth on every endpoint.** Since the API handles patient data, all read and write endpoints require a token. Only `POST /auth/token` is public.
+
+---
+
+## Project structure
+
+```
+app/
+  Enums/              QuestionType enum
+  Http/
+    Controllers/     
+      Api/            AuthController + 4 domain controllers
+    Requests/         FormRequest validation per endpoint
+    Resources/        API response shapes
+  Models/             Eloquent models with relationships and casts
+  Providers/          Service bindings, rate limiter
+  Repositories/
+    Contracts/        Repository interfaces
+    *Repository.php   Eloquent-backed implementations
+  Services/           Business logic
+database/
+  factories/          Model factories
+  migrations/         Domain migrations with composite indexes
+  seeders/            Default clinician + sample patients/instruments/submissions
+docs/
+  openapi.yaml        Full API specification
+tests/
+  Feature/            Feature test suite covering all endpoints and auth flows
+```
+
+---
+
+## What I'd improve with more time
+
+- **Audit logging for PHI access.** HIPAA requires knowing who read which patient's data and when. Not implemented today.
+- **Per-role authorization.** Auth is all-or-nothing; clinician / admin / read-only researcher roles via policies would be the next layer.
+- **Instrument versioning.** If an instrument is edited after submissions exist, historical summaries become ambiguous. Submissions should snapshot the instrument version they answered against.
+- **CI pipeline.** Run the test suite against both SQLite and MySQL on every push.
+- **Cache the summary endpoint.** Keyed on `patient_id + instrument_id + latest_submission_id`, invalidated on new submissions.

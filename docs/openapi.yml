@@ -1,0 +1,1015 @@
+openapi: 3.0.3
+
+info:
+  title: Wave Health PRO API
+  version: 1.0.0
+  description: |
+    REST API for Patient Reported Outcomes (PRO). Clients can create patients,
+    define instruments with ordered questions, submit patient responses,
+    retrieve submissions, and view aggregated summaries over time.
+
+    **Authentication.** All endpoints except `POST /auth/token` require a
+    Laravel Sanctum bearer token sent as `Authorization` header (`Bearer <token>`).
+
+    **Rate limiting.** 60 requests per minute per authenticated user (or per IP
+    for unauthenticated requests). Exceeding the limit returns `429 Too Many Requests`.
+
+servers:
+  - url: http://localhost:8000/api
+    description: Local development
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+    description: Token issuance and revocation
+  - name: Patients
+    description: Patient records
+  - name: Instruments
+    description: Questionnaire templates
+  - name: Submissions
+    description: Completed instruments submitted by a patient
+  - name: Summary
+    description: Aggregated view of a patient's responses over time
+
+paths:
+  /auth/token:
+    post:
+      tags: [Auth]
+      summary: Issue a bearer token
+      operationId: issueToken
+      description: |
+        Exchange email + password for a Sanctum bearer token.
+        This is the only endpoint that does not require authentication.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueTokenRequest"
+            examples:
+              valid:
+                value:
+                  email: clinician@wavehealth.test
+                  password: password
+                  device_name: postman-local
+      responses:
+        "201":
+          description: Token issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueTokenResponse"
+        "422":
+          description: Missing input, or credentials did not match a user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+              examples:
+                wrongCredentials:
+                  value:
+                    message: The given data was invalid.
+                    errors:
+                      email:
+                        - The provided credentials are incorrect.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current bearer token
+      operationId: revokeToken
+      description: |
+        Deletes the bearer token used for this request. Other tokens issued to
+        the same user remain valid.
+      responses:
+        "200":
+          description: Token revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                    example: Token revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /patients:
+    post:
+      tags: [Patients]
+      summary: Create a patient
+      operationId: createPatient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePatientRequest"
+            examples:
+              valid:
+                value:
+                  name: Walter White
+                  date_of_birth: "1985-06-15"
+                  mrn: MRN-001
+      responses:
+        "201":
+          description: Patient created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+              examples:
+                duplicateMrn:
+                  value:
+                    message: The given data was invalid.
+                    errors:
+                      mrn:
+                        - This medical record number is already registered.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /instruments:
+    post:
+      tags: [Instruments]
+      summary: Create an instrument with ordered questions
+      operationId: createInstrument
+      description: |
+        Creates a questionnaire template and its ordered questions in a single
+        atomic operation. Questions are persisted in the order provided and
+        assigned ascending `sort_order` values starting at 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInstrumentRequest"
+            examples:
+              valid:
+                value:
+                  title: Cancer Treatment Survey
+                  description: A survey to track treatment experiences.
+                  questions:
+                    - prompt: How would you rate your pain level?
+                      response_type: scale_1_5
+                    - prompt: Did you experience nausea?
+                      response_type: yes_no
+                    - prompt: Any other symptoms to report?
+                      response_type: free_text
+      responses:
+        "201":
+          description: Instrument created with its questions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstrumentResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Validation error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /patients/{patient}/submissions:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+    post:
+      tags: [Submissions]
+      summary: Submit a completed instrument for a patient
+      operationId: createSubmission
+      description: |
+        Records a completed instrument for the given patient. The request must
+        include an answer for every question in the instrument; missing, extra,
+        or duplicate question IDs cause a `422`. Each answer's value must match
+        its question's `response_type`:
+
+        - `scale_1_5` → integer 1–5
+        - `yes_no` → boolean
+        - `free_text` → string (may be empty)
+
+        The submission and all its answers are persisted in a single transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubmissionRequest"
+            examples:
+              valid:
+                value:
+                  instrument_id: 1
+                  answers:
+                    - question_id: 1
+                      value: 3
+                    - question_id: 2
+                      value: true
+                    - question_id: 3
+                      value: Feeling tired.
+      responses:
+        "201":
+          description: Submission created with all answers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: Validation or business-rule error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+              examples:
+                invalidValue:
+                  summary: Value does not match question response_type
+                  value:
+                    message: The given data was invalid.
+                    errors:
+                      answers.0.value:
+                        - "Invalid value for question 1. Expected type: scale_1_5."
+                questionSetMismatch:
+                  summary: Answers do not cover every question exactly once
+                  value:
+                    message: The given data was invalid.
+                    errors:
+                      answers:
+                        - Answers must match exactly the questions in this instrument.
+                duplicateQuestionIds:
+                  summary: Same question ID appears twice in answers
+                  value:
+                    message: The given data was invalid.
+                    errors:
+                      answers:
+                        - Duplicate question IDs found in answers.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    get:
+      tags: [Submissions]
+      summary: List submissions for a patient (paginated, newest first)
+      operationId: listPatientSubmissions
+      description: |
+        Returns all submissions for the given patient, ordered by `submitted_at`
+        descending. Results are paginated using Laravel's standard envelope
+        (`data`, `links`, `meta`).
+      parameters:
+        - name: per_page
+          in: query
+          required: false
+          description: Page size. Clamped to the range [1, 100]. Defaults to 15.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+        - name: page
+          in: query
+          required: false
+          description: Page number (1-indexed).
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: Paginated submissions ordered newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionListPaginatedResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /patients/{patient}/submissions/{submission}:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+      - $ref: "#/components/parameters/SubmissionId"
+    get:
+      tags: [Submissions]
+      summary: Get a single submission with answers
+      operationId: getPatientSubmission
+      description: |
+        Returns a submission along with all its answers joined to their questions.
+        Submissions belonging to a different patient return `404` (not `403`) to
+        avoid leaking the existence of resources across tenants.
+      responses:
+        "200":
+          description: The submission with all answers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /patients/{patient}/summary:
+    parameters:
+      - $ref: "#/components/parameters/PatientId"
+    get:
+      tags: [Summary]
+      summary: Aggregated view of a patient's responses to an instrument
+      operationId: getPatientSummary
+      description: |
+        Returns an aggregated view of the patient's submissions for a specific
+        instrument. Aggregation is performed at the SQL layer so the endpoint
+        remains efficient as submission volume grows.
+
+        **Per question type:**
+        - `scale_1_5` → `average_score` (rounded to 2 decimals)
+        - `yes_no` → `yes_percentage` (rounded to 2 decimals, 0–100)
+        - `free_text` → `non_empty_count` (number of submissions with a non-empty string)
+
+        **When the patient has no submissions for the instrument**, the response
+        has `total_submissions: 0`, `date_range: null`, and an empty `questions` array.
+      parameters:
+        - name: instrument_id
+          in: query
+          required: true
+          description: ID of the instrument to aggregate against. Must reference an existing instrument.
+          schema:
+            type: integer
+            example: 1
+      responses:
+        "200":
+          description: Aggregated summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummaryResponse"
+              examples:
+                withSubmissions:
+                  summary: Patient has submissions for the instrument
+                  value:
+                    data:
+                      patient_id: 1
+                      instrument_id: 1
+                      total_submissions: 12
+                      date_range:
+                        earliest: "2026-01-15T09:12:00.000000Z"
+                        latest: "2026-04-18T17:44:00.000000Z"
+                      questions:
+                        - question_id: 1
+                          prompt: How would you rate your overall pain level today?
+                          type: scale_1_5
+                          summary:
+                            average_score: 3.25
+                        - question_id: 2
+                          prompt: Did you experience any nausea in the last 24 hours?
+                          type: yes_no
+                          summary:
+                            yes_percentage: 66.67
+                        - question_id: 3
+                          prompt: Please describe any other symptoms you are experiencing.
+                          type: free_text
+                          summary:
+                            non_empty_count: 9
+                empty:
+                  summary: Patient has no submissions for the instrument
+                  value:
+                    data:
+                      patient_id: 1
+                      instrument_id: 1
+                      total_submissions: 0
+                      date_range: null
+                      questions: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Patient does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotFoundResponse"
+        "422":
+          description: |
+            `instrument_id` is missing or references a non-existent instrument.
+            Note this returns `422` (not `404`) because `instrument_id` is a
+            validated query parameter, not a path binding.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum personal access token
+
+  parameters:
+    PatientId:
+      name: patient
+      in: path
+      required: true
+      description: Patient identifier
+      schema:
+        type: integer
+        example: 1
+    SubmissionId:
+      name: submission
+      in: path
+      required: true
+      description: |
+        Submission identifier. Must belong to the specified patient;
+        submissions belonging to another patient return `404`.
+      schema:
+        type: integer
+        example: 10
+
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or revoked bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/UnauthorizedResponse"
+    NotFound:
+      description: |
+        The requested resource does not exist (or, for nested routes, does not
+        belong to the specified patient).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/NotFoundResponse"
+    RateLimited:
+      description: Rate limit exceeded (60 requests per minute).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/RateLimitResponse"
+
+  schemas:
+    # ---------- Enums ----------
+
+    QuestionType:
+      type: string
+      enum: [scale_1_5, yes_no, free_text]
+      description: |
+        Response type expected for a question:
+        - `scale_1_5` — integer 1 to 5 (inclusive)
+        - `yes_no` — boolean
+        - `free_text` — string (may be empty)
+      example: scale_1_5
+
+    # ---------- Auth ----------
+
+    IssueTokenRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: clinician@wavehealth.test
+        password:
+          type: string
+          format: password
+          example: password
+        device_name:
+          type: string
+          nullable: true
+          description: Optional label for the token (e.g. "iPhone", "Postman"). Useful when revoking specific tokens later.
+          example: postman-local
+
+    IssueTokenResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [user, token]
+          properties:
+            user:
+              type: object
+              required: [id, name, email]
+              properties:
+                id:
+                  type: integer
+                  example: 1
+                name:
+                  type: string
+                  example: Default Clinician
+                email:
+                  type: string
+                  format: email
+                  example: clinician@wavehealth.test
+            token:
+              type: string
+              description: "Plain-text Sanctum token. Send as `Authorization: Bearer <token>` on every subsequent request."
+              example: "1|jK3x9abC4dEfGhIjKlMnOpQrStUvWxYz0123456789"
+
+    # ---------- Patient ----------
+
+    CreatePatientRequest:
+      type: object
+      required: [name, date_of_birth, mrn]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: Walter White
+        date_of_birth:
+          type: string
+          format: date
+          description: Must be in the past and after 1900-01-01.
+          example: "1985-06-15"
+        mrn:
+          type: string
+          maxLength: 255
+          description: Medical Record Number. Must be unique across patients.
+          example: MRN-001
+
+    Patient:
+      type: object
+      required: [id, name, date_of_birth, mrn, created_at]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Walter White
+        date_of_birth:
+          type: string
+          format: date
+          example: "1985-06-15"
+        mrn:
+          type: string
+          example: MRN-001
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-19T20:15:30.000000Z"
+
+    PatientResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Patient"
+
+    # ---------- Instrument ----------
+
+    CreateInstrumentQuestion:
+      type: object
+      required: [prompt, response_type]
+      properties:
+        prompt:
+          type: string
+          maxLength: 1000
+          example: How would you rate your pain level?
+        response_type:
+          $ref: "#/components/schemas/QuestionType"
+
+    CreateInstrumentRequest:
+      type: object
+      required: [title, questions]
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          example: Cancer Treatment Survey
+        description:
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: A survey to track treatment experiences.
+        questions:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CreateInstrumentQuestion"
+
+    InstrumentQuestion:
+      type: object
+      required: [id, prompt, response_type, sort_order]
+      properties:
+        id:
+          type: integer
+          example: 1
+        prompt:
+          type: string
+          example: How would you rate your pain level?
+        response_type:
+          $ref: "#/components/schemas/QuestionType"
+        sort_order:
+          type: integer
+          minimum: 0
+          example: 0
+
+    Instrument:
+      type: object
+      required: [id, title, description, questions, created_at]
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Cancer Treatment Survey
+        description:
+          type: string
+          nullable: true
+          example: A survey to track treatment experiences.
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstrumentQuestion"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-04-19T20:15:30.000000Z"
+
+    InstrumentResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Instrument"
+
+    # ---------- Submission ----------
+
+    CreateSubmissionAnswer:
+      type: object
+      required: [question_id, value]
+      properties:
+        question_id:
+          type: integer
+          example: 1
+        value:
+          description: Must match the question's `response_type`.
+          oneOf:
+            - type: integer
+              minimum: 1
+              maximum: 5
+              example: 3
+            - type: boolean
+              example: true
+            - type: string
+              example: Feeling tired.
+
+    CreateSubmissionRequest:
+      type: object
+      required: [instrument_id, answers]
+      properties:
+        instrument_id:
+          type: integer
+          example: 1
+        answers:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CreateSubmissionAnswer"
+
+    SubmissionAnswer:
+      type: object
+      required: [question_id, prompt, response_type, value]
+      properties:
+        question_id:
+          type: integer
+          example: 1
+        prompt:
+          type: string
+          example: How would you rate your pain level?
+        response_type:
+          $ref: "#/components/schemas/QuestionType"
+        value:
+          description: |
+            Value type depends on `response_type`:
+            - `scale_1_5` → integer (1–5)
+            - `yes_no` → boolean
+            - `free_text` → string
+          oneOf:
+            - type: integer
+              minimum: 1
+              maximum: 5
+            - type: boolean
+            - type: string
+          example: 3
+
+    Submission:
+      type: object
+      required: [id, patient_id, instrument_id, submitted_at]
+      properties:
+        id:
+          type: integer
+          example: 10
+        patient_id:
+          type: integer
+          example: 1
+        instrument_id:
+          type: integer
+          example: 1
+        submitted_at:
+          type: string
+          format: date-time
+          example: "2026-04-19T20:15:30.000000Z"
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubmissionAnswer"
+
+    SubmissionResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Submission"
+
+    SubmissionListItem:
+      type: object
+      required: [id, patient_id, instrument_id, submitted_at]
+      description: Lightweight submission representation returned in paginated list.
+      properties:
+        id:
+          type: integer
+          example: 10
+        patient_id:
+          type: integer
+          example: 1
+        instrument_id:
+          type: integer
+          example: 1
+        instrument_title:
+          type: string
+          nullable: true
+          example: Cancer Treatment Survey
+        submitted_at:
+          type: string
+          format: date-time
+          example: "2026-04-19T20:15:30.000000Z"
+
+    # ---------- Pagination ----------
+
+    PaginationLink:
+      type: object
+      required: [url, label, active]
+      properties:
+        url:
+          type: string
+          nullable: true
+          example: http://localhost:8000/api/patients/1/submissions?page=1
+        label:
+          type: string
+          example: "1"
+        active:
+          type: boolean
+          example: true
+
+    PaginationMeta:
+      type: object
+      required:
+        [current_page, from, last_page, links, path, per_page, to, total]
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        from:
+          type: integer
+          nullable: true
+          example: 1
+        last_page:
+          type: integer
+          example: 1
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaginationLink"
+        path:
+          type: string
+          example: http://localhost:8000/api/patients/1/submissions
+        per_page:
+          type: integer
+          example: 15
+        to:
+          type: integer
+          nullable: true
+          example: 1
+        total:
+          type: integer
+          example: 1
+
+    PaginationLinksEnvelope:
+      type: object
+      required: [first, last, prev, next]
+      properties:
+        first:
+          type: string
+          nullable: true
+          example: http://localhost:8000/api/patients/1/submissions?page=1
+        last:
+          type: string
+          nullable: true
+          example: http://localhost:8000/api/patients/1/submissions?page=1
+        prev:
+          type: string
+          nullable: true
+          example: null
+        next:
+          type: string
+          nullable: true
+          example: null
+
+    SubmissionListPaginatedResponse:
+      type: object
+      required: [data, links, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubmissionListItem"
+        links:
+          $ref: "#/components/schemas/PaginationLinksEnvelope"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    # ---------- Summary ----------
+
+    SummaryQuestionBase:
+      type: object
+      required: [question_id, prompt, type, summary]
+      properties:
+        question_id:
+          type: integer
+          example: 1
+        prompt:
+          type: string
+          example: How would you rate your overall pain level today?
+        type:
+          $ref: "#/components/schemas/QuestionType"
+
+    ScaleSummaryQuestion:
+      allOf:
+        - $ref: "#/components/schemas/SummaryQuestionBase"
+        - type: object
+          properties:
+            summary:
+              type: object
+              required: [average_score]
+              properties:
+                average_score:
+                  type: number
+                  format: float
+                  minimum: 0
+                  maximum: 5
+                  example: 3.25
+
+    YesNoSummaryQuestion:
+      allOf:
+        - $ref: "#/components/schemas/SummaryQuestionBase"
+        - type: object
+          properties:
+            summary:
+              type: object
+              required: [yes_percentage]
+              properties:
+                yes_percentage:
+                  type: number
+                  format: float
+                  minimum: 0
+                  maximum: 100
+                  example: 66.67
+
+    FreeTextSummaryQuestion:
+      allOf:
+        - $ref: "#/components/schemas/SummaryQuestionBase"
+        - type: object
+          properties:
+            summary:
+              type: object
+              required: [non_empty_count]
+              properties:
+                non_empty_count:
+                  type: integer
+                  minimum: 0
+                  example: 9
+
+    SummaryQuestion:
+      description: |
+        Shape of `summary` depends on `type`. Use `type` to determine which
+        variant applies.
+      oneOf:
+        - $ref: "#/components/schemas/ScaleSummaryQuestion"
+        - $ref: "#/components/schemas/YesNoSummaryQuestion"
+        - $ref: "#/components/schemas/FreeTextSummaryQuestion"
+
+    SummaryDateRange:
+      type: object
+      required: [earliest, latest]
+      properties:
+        earliest:
+          type: string
+          format: date-time
+          example: "2026-01-15T09:12:00.000000Z"
+        latest:
+          type: string
+          format: date-time
+          example: "2026-04-18T17:44:00.000000Z"
+
+    Summary:
+      type: object
+      required:
+        [patient_id, instrument_id, total_submissions, date_range, questions]
+      properties:
+        patient_id:
+          type: integer
+          example: 1
+        instrument_id:
+          type: integer
+          example: 1
+        total_submissions:
+          type: integer
+          minimum: 0
+          example: 12
+        date_range:
+          allOf:
+            - $ref: "#/components/schemas/SummaryDateRange"
+          nullable: true
+          description: Null when the patient has no submissions for the instrument.
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummaryQuestion"
+
+    SummaryResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Summary"
+
+    # ---------- Error shapes ----------
+
+    ValidationErrorResponse:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+          example: The given data was invalid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            instrument_id:
+              - Instrument ID is required.
+
+    UnauthorizedResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Unauthenticated.
+
+    NotFoundResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Resource not found.
+
+    RateLimitResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          example: Too Many Attempts.
