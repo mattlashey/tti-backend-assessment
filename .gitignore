@@ -1,0 +1,35 @@
+.DS_Store
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+
+# PHP / Composer
+/vendor/
+.phpunit.cache/
+.phpunit.result.cache
+/coverage/
+
+# Frontend package managers
+/node_modules/
+
+# Laravel runtime artifacts
+/bootstrap/cache/*.php
+/bootstrap/cache/*.json
+/public/build/
+/public/hot
+/storage/*.key
+/storage/logs/
+/storage/framework/
+
+# Docker / local overrides
+docker-compose.override.yml
+db_data/
